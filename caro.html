@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caro Trắc Nghiệm</title>
+    <style>
+        * {margin:0;padding:0;box-sizing:border-box;}
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+            max-width: 550px;
+            width: 100%;
+            animation: fadeIn 0.6s ease;
+        }
+        @keyframes fadeIn {
+            from {opacity:0; transform:scale(0.95);}
+            to {opacity:1; transform:scale(1);}
+        }
+        .title {text-align:center;color:#333;margin-bottom:20px;font-size:28px;font-weight:bold;}
+        .player-info {
+            display:flex;justify-content:space-between;margin-bottom:20px;
+            padding:15px;background:#f8f9fa;border-radius:12px;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.05);
+        }
+        .player {text-align:center;padding:10px;border-radius:8px;transition:all 0.3s ease;}
+        .player.active {
+            background:#007bff;color:white;transform:scale(1.05);
+            box-shadow:0 4px 12px rgba(0,123,255,0.4);
+        }
+        .board {
+            display:grid;grid-template-columns:repeat(3,1fr);
+            gap:12px;margin:20px 0;padding:20px;
+            background:#f1f3f4;border-radius:15px;
+        }
+        .cell {
+            width:90px;height:90px;background:white;border:3px solid #ddd;
+            border-radius:12px;display:flex;align-items:center;justify-content:center;
+            font-size:40px;font-weight:bold;cursor:pointer;transition:all 0.3s ease;
+            box-shadow:0 3px 8px rgba(0,0,0,0.1);
+        }
+        .cell:hover {border-color:#007bff;transform:scale(1.07);}
+        .cell.x {color:#e74c3c;}
+        .cell.o {color:#3498db;}
+        .question-modal {
+            display:none;position:fixed;top:0;left:0;width:100%;height:100%;
+            background:rgba(0,0,0,0.7);z-index:1000;
+        }
+        .question-content {
+            position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+            background:white;padding:30px;border-radius:15px;max-width:450px;width:90%;
+            text-align:center;box-shadow:0 12px 30px rgba(0,0,0,0.25);
+            animation:fadeIn 0.4s ease;
+        }
+        .question-title {font-size:20px;margin-bottom:20px;color:#333;font-weight:600;}
+        .answers {display:flex;flex-direction:column;gap:12px;margin:20px 0;}
+        .answer-btn {
+            padding:12px 20px;border:2px solid #ddd;background:#fdfdfd;
+            border-radius:10px;cursor:pointer;transition:all 0.3s ease;
+            font-size:16px;font-weight:500;
+        }
+        .answer-btn:hover {border-color:#007bff;background:#eef5ff;transform:translateY(-2px);}
+        .result-message {margin-top:15px;padding:12px;border-radius:8px;font-weight:bold;text-align:center;}
+        .correct {background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+        .incorrect {background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+        .game-over {text-align:center;margin-top:20px;padding:20px;background:#e8f5e8;
+            border-radius:10px;border:2px solid #28a745;animation:fadeIn 0.5s ease;}
+        .reset-btn {
+            background:#28a745;color:white;border:none;padding:12px 24px;border-radius:8px;
+            cursor:pointer;font-size:16px;margin-top:15px;transition:background 0.3s ease;
+        }
+        .reset-btn:hover {background:#218838;}
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="title">🎯 Caro Trắc Nghiệm</h1>
+        
+        <div class="player-info">
+            <div class="player active" id="playerX">
+                <div>👤 Người chơi A</div>
+                <div style="font-size:24px;color:#e74c3c;">❌</div>
+            </div>
+            <div class="player" id="playerO">
+                <div>👤 Người chơi B</div>
+                <div style="font-size:24px;color:#3498db;">⭕</div>
+            </div>
+        </div>
+        
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+        
+        <div id="gameResult"></div>
+    </div>
+    
+    <div class="question-modal" id="questionModal">
+        <div class="question-content">
+            <h3 class="question-title" id="questionText"></h3>
+            <div class="answers" id="answersContainer"></div>
+            <div id="resultMessage"></div>
+        </div>
+    </div>
+
+    <script>
+        class CaroQuizGame {
+            constructor() {
+                this.board = Array(9).fill('');
+                this.currentPlayer = 'X';
+                this.gameActive = true;
+                this.selectedCell = null;
+                
+                // ======================
+                // Bộ câu hỏi (gộp lại)
+                // ======================
+                this.questions = [
+                    {question:"Bước đầu tiên của quy trình nghiên cứu khoa học là gì?",answers:["Xác định mục tiêu","Phát hiện vấn đề","Xây dựng giả thuyết","Báo cáo kết quả"],correct:1},
+                    {question:"Mục tiêu nghiên cứu trả lời cho câu hỏi nào?",answers:["Nghiên cứu cái gì?","Nghiên cứu ở đâu?","Ai sẽ nghiên cứu?","Khi nào nghiên cứu?"],correct:0},
+                    {question:"Giả thuyết nghiên cứu có thể hiểu là gì?",answers:["Một nhận định sơ bộ cần chứng minh","Báo cáo kết quả nghiên cứu","Câu hỏi chưa rõ ràng","Ý nghĩa của đề tài"],correct:0},
+                    {question:"Trong quá trình chứng minh giả thuyết, nhà nghiên cứu KHÔNG cần làm việc nào sau đây?",answers:["Tìm kiếm luận cứ","Kiểm chứng tính đúng đắn của luận cứ","Sử dụng luận cứ để chứng minh giả thuyết","Bỏ qua số liệu"],correct:3},
+                    {question:"Một báo cáo kết quả nghiên cứu thường gồm những phần nào?",answers:["Chỉ cần kết quả","Chỉ cần ý nghĩa","Sự cần thiết – Mục tiêu – Phương pháp – Kết quả – Ý nghĩa","Chỉ cần phương pháp"],correct:2},
+                    {question:"Tổng quan nghiên cứu (TQNC) là gì?",answers:["Quá trình thu thập số liệu sơ cấp từ khảo sát","Tổng hợp, phân tích, so sánh và đánh giá công trình liên quan","Xây dựng giả thuyết mới","Kiểm định mô hình bằng thống kê"],correct:1},
+                    {question:"Một trong những vai trò quan trọng nhất của TQNC là gì?",answers:["Chứng minh giả thuyết luôn đúng","Chỉ ra khoảng trống tri thức và tạo nền móng cho nghiên cứu mới","Trình bày toàn bộ kết quả sơ cấp","Tạo mô hình phân tích dữ liệu"],correct:1},
+                    {question:"Chức năng 'luận giải' của TQNC được thể hiện qua việc:",answers:["Tạo ra lý thuyết mới","Chỉ rõ khoảng trống tri thức của nghiên cứu trước","Thiết kế phương pháp riêng biệt","Mô tả lại toàn bộ công trình cũ"],correct:1},
+                    {question:"Tính toàn diện của TQNC được hiểu là:",answers:["Đọc toàn bộ tất cả tài liệu liên quan","Đề cập các trường phái lý thuyết chính và công trình tiêu biểu","Tự sáng tạo lý thuyết mới","Chỉ chọn 1 công trình nổi tiếng"],correct:1},
+                    {question:"Tính phê phán trong TQNC nghĩa là gì?",answers:["Chỉ trích các công trình cũ","Chỉ ra hạn chế, thiếu sót hoặc khoảng trống chưa được nghiên cứu","Loại bỏ hoàn toàn nghiên cứu trước đó","So sánh và kết luận nghiên cứu nào đáng tin"],correct:1},
+                    {question:"Trong TQNC, 'tính phát triển' gắn liền với yêu cầu nào?",answers:["Từ hạn chế nghiên cứu trước, đề xuất hướng mới","Liệt kê đầy đủ các công trình đã có","Phân tích dữ liệu sơ cấp và thứ cấp","Tạo khung lý thuyết hoàn chỉnh ngay từ đầu"],correct:0},
+                    {question:"Khi lựa chọn tài liệu cho TQNC, công trình nào thường được coi là nền tảng lý thuyết?",answers:["Công trình có ít trích dẫn","Công trình kinh điển, được nhiều nghiên cứu sau kế thừa","Các nghiên cứu chưa công bố","Bài báo đăng trên diễn đàn phi học thuật"],correct:1},
+                    {question:"Một bản tóm tắt công trình nghiên cứu thường KHÔNG cần nêu nội dung nào?",answers:["Câu hỏi/mục tiêu nghiên cứu","Cơ sở lý thuyết, mô hình nghiên cứu","Kết quả và đóng góp chính","Ý kiến cá nhân chủ quan của người tổng quan"],correct:3},
+                    {question:"Tổng hợp công trình trong TQNC cần được thực hiện như thế nào?",answers:["Liệt kê theo thứ tự thời gian","Phân tích, so sánh theo từng chủ đề, rút ra xu hướng và khoảng trống","Sao chép nguyên văn để tránh sai sót","Chỉ chọn các công trình mới trong 5 năm gần nhất"],correct:1},
+                    {question:"Ý nghĩa lớn nhất của TQNC đối với nghiên cứu mới là gì?",answers:["Giúp rút ngắn thời gian viết luận văn","Giúp xác định vị trí nghiên cứu, chọn vấn đề phù hợp và xây dựng cơ sở lý thuyết","Giúp tác giả khỏi phải đọc nhiều tài liệu","Giúp mô tả toàn bộ nội dung nghiên cứu trước"],correct:1}
+                ];
+                
+                this.initGame();
+            }
+            
+            initGame() {
+                document.querySelectorAll('.cell').forEach(cell=>{
+                    cell.addEventListener('click',(e)=>this.handleCellClick(e));
+                });
+                this.updatePlayerDisplay();
+            }
+            handleCellClick(e) {
+                const cellIndex = parseInt(e.target.dataset.index);
+                if (this.board[cellIndex]!==''||!this.gameActive) return;
+                this.selectedCell = cellIndex;
+                this.showQuestion();
+            }
+            showQuestion() {
+                const q = this.questions[Math.floor(Math.random()*this.questions.length)];
+                document.getElementById('questionText').textContent = q.question;
+                const answersContainer=document.getElementById('answersContainer');
+                answersContainer.innerHTML='';
+                q.answers.forEach((ans,i)=>{
+                    const btn=document.createElement('button');
+                    btn.className='answer-btn';btn.textContent=ans;
+                    btn.onclick=()=>this.handleAnswer(i,q.correct);
+                    answersContainer.appendChild(btn);
+                });
+                document.getElementById('resultMessage').innerHTML='';
+                document.getElementById('questionModal').style.display='block';
+            }
+            handleAnswer(selectedIndex,correctIndex) {
+                const resultMessage=document.getElementById('resultMessage');
+                if(selectedIndex===correctIndex){
+                    resultMessage.innerHTML='<div class="result-message correct">🎉 Chính xác! Bạn được đánh dấu.</div>';
+                    setTimeout(()=>{
+                        this.makeMove(this.selectedCell,this.currentPlayer);
+                        this.closeModal();
+                    },1500);
+                } else {
+                    const opponent=this.currentPlayer==='X'?'O':'X';
+                    resultMessage.innerHTML='<div class="result-message incorrect">❌ Sai rồi! Đối thủ được đánh dấu.</div>';
+                    setTimeout(()=>{
+                        this.makeMove(this.selectedCell,opponent);
+                        this.closeModal();
+                    },1500);
+                }
+            }
+            makeMove(cellIndex,symbol){
+                this.board[cellIndex]=symbol;
+                const cell=document.querySelector(`[data-index="${cellIndex}"]`);
+                cell.textContent=symbol;cell.classList.add(symbol.toLowerCase());
+                if(this.checkWinner()){
+                    this.endGame(`🏆 Người chơi ${symbol==='X'?'A (❌)':'B (⭕)'} thắng!`);
+                } else if(this.board.every(c=>c!=='')){
+                    this.endGame('🤝 Hòa!');
+                } else {
+                    this.currentPlayer=this.currentPlayer==='X'?'O':'X';
+                    this.updatePlayerDisplay();
+                }
+            }
+            checkWinner(){
+                const patterns=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+                return patterns.some(([a,b,c])=>this.board[a]&&this.board[a]===this.board[b]&&this.board[a]===this.board[c]);
+            }
+            updatePlayerDisplay(){
+                document.getElementById('playerX').classList.toggle('active',this.currentPlayer==='X');
+                document.getElementById('playerO').classList.toggle('active',this.currentPlayer==='O');
+            }
+            endGame(msg){
+                this.gameActive=false;
+                document.getElementById('gameResult').innerHTML=`
+                    <div class="game-over">
+                        <h3>${msg}</h3>
+                        <button class="reset-btn" onclick="location.reload()">🔄 Chơi lại</button>
+                    </div>`;
+            }
+            closeModal(){document.getElementById('questionModal').style.display='none';}
+        }
+        const game=new CaroQuizGame();
+    </script>
+</body>
+</html>
